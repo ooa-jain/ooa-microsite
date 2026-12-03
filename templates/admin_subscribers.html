@@ -64,7 +64,7 @@
             <div><b>{{ _n }}</b><div style="font-size:13px;color:var(--a-mute)">{{ s.email }}</div></div></div></td>
           <td>{{ s.department or s.school or '—' }}</td>
           <td>{{ s.subscribed_at.strftime('%d %b %Y') if s.subscribed_at and s.subscribed_at.strftime is defined else '—' }}</td>
-          <td><span class="sb-tag {{ 'sb-tag--portal' if s.source != 'ai-newsletter-page' }}">{{ 'Newsletter page' if s.source == 'ai-newsletter-page' else 'Portal' }}</span></td>
+          <td><span class="sb-tag {{ 'sb-tag--portal' if s.source != 'ai-newsletter-page' }}">{{ 'Newsletter page' if s.source == 'ai-newsletter-page' else 'Portal' }}</span>{% if s.active == false %} <span class="sb-tag" style="background:#fdecea;color:#b42318">Unsubscribed</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

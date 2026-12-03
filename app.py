@@ -5137,18 +5137,53 @@ def ai_newsletter_subscribe():
         '$setOnInsert': {'subscribed_at': get_indian_time(), 'ip': ip, 'source': 'ai-newsletter-page'}}, upsert=True)
     if not existed:
         try:
-            url_root = request.url_root.rstrip('/')
+            base = request.url_root.rstrip('/')
         except Exception:
-            url_root = ''
-        def _mail():
-            with app.app_context():
-                send_microsite_email('You are subscribed: AI Innovation Newsletter', [email], 'Welcome to the AI Innovation Newsletter',
-                                     f"<p>Hello {escape(name)},</p><p>Thank you for subscribing. Each monthly edition from the "
-                                     f"Office of Academics will reach this inbox.</p>",
-                                     status_type='success', status_text='Subscription active',
-                                     cta_text='Read the latest edition', cta_url=f"{url_root}/ai-newsletter")
-        threading.Thread(target=_mail, daemon=True).start()
+            base = ''
+        threading.Thread(target=_send_nl_welcome, args=(email, name, dept, base), daemon=True).start()
     return jsonify({'success': True, 'message': "You're subscribed" if not existed else 'You are already subscribed; details updated.'})
+
+
+def _nl_token(email):
+    import hmac, hashlib
+    key = (app.config.get('SECRET_KEY') or 'ooa').encode()
+    return hmac.new(key, ('nl-unsub:' + email.lower()).encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _send_nl_welcome(email, name, dept, base):
+    """Welcome email for a new AI Innovation Newsletter subscriber, in the portal's look, with the latest edition."""
+    with app.app_context():
+        try:
+            nf.ensure_seeded(db)
+            eds = nf.list_editions(db, limit=4)
+            from urllib.parse import urlencode
+            html = render_template('emails/nl_welcome.html', email=email, first_name=(name or '').split(' ')[0],
+                                   department=dept, latest=eds[0] if eds else None, earlier=eds[1:4], base=base,
+                                   unsubscribe_url=f"{base}/ai-newsletter/unsubscribe?" + urlencode({'e': email, 't': _nl_token(email)}))
+            msg = Message(subject="You're subscribed: AI Innovation Newsletter", sender=app.config['MAIL_USERNAME'], recipients=[email])
+            msg.html = html
+            latest = eds[0] if eds else None
+            msg.body = (f"You're subscribed to the AI Innovation Newsletter from the Office of Academics, JAIN.\n\n"
+                        + (f"Latest edition: {latest['title']} ({latest['edition']})\n{base}/ai-newsletter/{latest['slug']}\n\n" if latest else '')
+                        + f"All editions: {base}/ai-newsletter\n")
+            try:
+                with app.open_resource('static/images/jainu.png') as fp:
+                    msg.attach('jainu.png', 'image/png', fp.read(), 'inline', headers=[['Content-ID', '<jain_logo>']])
+            except Exception as e:
+                logger.warning(f'newsletter welcome: logo not attached ({e})')
+            mail.send(msg)
+        except Exception as e:
+            logger.error(f'newsletter welcome email to {email} failed: {e}', exc_info=True)
+
+
+@app.route('/ai-newsletter/unsubscribe')
+def ai_newsletter_unsubscribe():
+    import hmac
+    email = (request.args.get('e') or '').strip().lower()
+    ok = bool(email) and hmac.compare_digest(request.args.get('t') or '', _nl_token(email))
+    if ok:
+        db.subscribers.update_one({'email': email}, {'$set': {'active': False, 'unsubscribed_at': get_indian_time()}})
+    return render_template('ai_newsletter_unsubscribed.html', ok=ok, email=email, **_get_user_info())
 
 
 @app.route('/ai-newsletter')

@@ -18,7 +18,7 @@ load_dotenv()
 # ── Flask & extensions ─────────────────────────────────────────────────
 from flask import (Flask, render_template, request, redirect, url_for,
                    flash, session, send_from_directory, jsonify, json as flask_json,
-                   abort, make_response)
+                   abort, make_response, Response)
 from flask_pymongo import PyMongo
 from flask_mail import Mail, Message
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -4180,6 +4180,35 @@ def profile_message_ooa():
     return jsonify({'success': True, 'message': 'Message sent to the Office of Academics', 'id': str(res.inserted_id)})
 
 
+@app.route('/admin/subscribers', methods=['GET'])
+def admin_subscribers():
+    if session.get('role') != 'admin':
+        flash('Admin access required.', 'error')
+        return redirect(url_for('home'))
+    q = (request.args.get('q') or '').strip().lower()
+    flt = {}
+    if q:
+        rx = {'$regex': re.escape(q), '$options': 'i'}
+        flt = {'$or': [{'email': rx}, {'name': rx}, {'department': rx}]}
+    subs = list(db.subscribers.find(flt).sort('subscribed_at', -1).limit(1000))
+    if request.args.get('format') == 'csv':
+        import csv, io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(['Name', 'Email', 'Department', 'Subscribed on', 'Source'])
+        for s_ in subs:
+            at = s_.get('subscribed_at')
+            w.writerow([s_.get('name', ''), s_.get('email', ''), s_.get('department', '') or s_.get('school', ''),
+                        at.strftime('%Y-%m-%d %H:%M') if isinstance(at, datetime) else '', s_.get('source', '')])
+        return Response(buf.getvalue(), mimetype='text/csv',
+                        headers={'Content-Disposition': 'attachment; filename=newsletter_subscribers.csv'})
+    week = get_indian_time() - timedelta(days=7)
+    stats = {'total': db.subscribers.count_documents({}),
+             'week': db.subscribers.count_documents({'subscribed_at': {'$gte': week}}),
+             'guests': db.subscribers.count_documents({'source': 'ai-newsletter-page'})}
+    return render_template('admin_subscribers.html', subs=subs, stats=stats, q=q)
+
+
 # ── ADMIN: MESSAGES FROM USERS ──
 @app.route('/admin/messages', methods=['GET'])
 def admin_messages():
@@ -5049,7 +5078,7 @@ OOA_PLATFORMS = [
 def inject_ooa_platforms():
     extra = {}
     try:
-        if session.get('role') == 'admin' and (request.endpoint or '').startswith('admin'):
+        if session.get('role') == 'admin' and not (request.path or '').startswith(('/static', '/api', '/uploads')):
             extra['ooa_new_messages'] = db.ooa_messages.count_documents({'status': 'new'})
     except Exception:
         pass
@@ -5065,6 +5094,62 @@ def _swayam_updates():
     except Exception as e:
         logger.warning(f"swayam updates: {e}")
         return swayam_updates.FALLBACK
+
+# ══════════════════════════════════════════════════════════════════════
+#  GUESTS: without signing in, only the AI Innovation Newsletter is open
+# ══════════════════════════════════════════════════════════════════════
+GUEST_OPEN = ('/static/', '/ai-newsletter', '/api/', '/cron/', '/uploads/', '/drive/', '/gmail/', '/login', '/signin',
+              '/register', '/forgot-password', '/verify-reset-otp', '/resend-reset-otp', '/reset-password', '/logout',
+              '/admin', '/setup/', '/subscribe', '/about_jain', '/erp', '/favicon')
+
+
+@app.before_request
+def _guests_see_only_the_newsletter():
+    if request.method != 'GET' or session.get('email') or request.path == '/':
+        return None
+    if request.path.startswith(GUEST_OPEN):
+        return None
+    return redirect(url_for('index') + '#login')
+
+
+SUBSCRIBE_EMAIL = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}$')
+
+
+@app.route('/ai-newsletter/subscribe', methods=['POST'])
+def ai_newsletter_subscribe():
+    """Anyone, signed in or not, can subscribe to the AI Innovation Newsletter with name, email and department."""
+    data = request.get_json(silent=True) or request.form
+    email = (data.get('email') or '').strip().lower()[:254]
+    name = re.sub(r'\s+', ' ', (data.get('name') or '').strip())[:80]
+    dept = re.sub(r'\s+', ' ', (data.get('department') or '').strip())[:120]
+    if (data.get('website') or '').strip():          # hidden field: bots fill it, people do not
+        return jsonify({'success': True, 'message': 'Subscribed'})
+    if not SUBSCRIBE_EMAIL.match(email):
+        return jsonify({'success': False, 'message': 'Please enter a valid email address.'}), 400
+    if not name or not dept:
+        return jsonify({'success': False, 'message': 'Please add your name and department.'}), 400
+    ip = (request.headers.get('X-Forwarded-For') or request.remote_addr or '').split(',')[0].strip()
+    if db.subscribers.count_documents({'ip': ip, 'subscribed_at': {'$gte': get_indian_time() - timedelta(hours=1)}}) >= 10:
+        return jsonify({'success': False, 'message': 'Too many sign-ups from this network. Please try again later.'}), 429
+    existed = db.subscribers.find_one({'email': email}, {'_id': 1})
+    db.subscribers.update_one({'email': email}, {
+        '$set': {'name': name, 'department': dept, 'newsletter': 'ai-innovation', 'active': True, 'updated_at': get_indian_time()},
+        '$setOnInsert': {'subscribed_at': get_indian_time(), 'ip': ip, 'source': 'ai-newsletter-page'}}, upsert=True)
+    if not existed:
+        try:
+            url_root = request.url_root.rstrip('/')
+        except Exception:
+            url_root = ''
+        def _mail():
+            with app.app_context():
+                send_microsite_email('You are subscribed: AI Innovation Newsletter', [email], 'Welcome to the AI Innovation Newsletter',
+                                     f"<p>Hello {escape(name)},</p><p>Thank you for subscribing. Each monthly edition from the "
+                                     f"Office of Academics will reach this inbox.</p>",
+                                     status_type='success', status_text='Subscription active',
+                                     cta_text='Read the latest edition', cta_url=f"{url_root}/ai-newsletter")
+        threading.Thread(target=_mail, daemon=True).start()
+    return jsonify({'success': True, 'message': "You're subscribed" if not existed else 'You are already subscribed; details updated.'})
+
 
 @app.route('/ai-newsletter')
 def ai_newsletter_archive():

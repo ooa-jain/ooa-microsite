@@ -1,5 +1,61 @@
 [
   {
+    "gmail_id": "1a2356921691a394",
+    "slug": "2026-12-ai-crossroads",
+    "cover_image": "https://drive.google.com/thumbnail?id=1UGH_YQqlJnvipjNLmUyFELZl-9EA1d19&sz=w1600",
+    "images": [
+      "https://drive.google.com/thumbnail?id=12BTUTT5QeaOYRHOcYaMwcDXcUpqqWlpT&sz=w1600",
+      "https://drive.google.com/thumbnail?id=1hV_aUhlPP4ktGVuIERu4LzEDHtRGUuFn&sz=w1600",
+      "https://drive.google.com/thumbnail?id=1xM9eqY-gxNmNf7WhiM9ngrqie1wLoTJu&sz=w1600",
+      "https://drive.google.com/thumbnail?id=15Sq8EyOMvyxaPLJPFdyqBvTPZBTZycsb&sz=w1600"
+    ],
+    "edition": "December 2026",
+    "sent_at": "2026-12-02T06:20:12Z",
+    "title": "AI Crossroads: Who Controls the Future of AI?",
+    "theme": "Capital, governance, institutional readiness and national capability",
+    "summary": "AI is no longer just a technology story. This edition follows the money behind the AI boom, Anthropic's listing, AI and examinations in South Korea, and India's risk of becoming a digital colony.",
+    "sections": [
+      {
+        "heading": "The Nvidia Effect: Who finances the AI boom?",
+        "body": "Neoclouds and circular financing tie AI chip makers, cloud providers and AI companies together; uncertainty at Nvidia shows how much of the boom rests on that financial ecosystem."
+      },
+      {
+        "heading": "Anthropic goes public",
+        "body": "Anthropic listed on Nasdaq on 19 November 2026. Its IPO tests whether an AI safety company can combine commercial scale and public-market expectations with responsible development."
+      },
+      {
+        "heading": "The exam dilemma",
+        "body": "AI-assisted cheating fears led to last-minute changes to South Korea's CSAT. The bigger question for universities is how to design assessments that reliably show human understanding."
+      },
+      {
+        "heading": "India and the risk of a digital colony",
+        "body": "Sarvam AI's co-founder warned that India risks exporting data and importing intelligence. AI sovereignty means building skills, infrastructure and models, not just a chatbot."
+      },
+      {
+        "heading": "The bigger picture",
+        "body": "The future of AI depends on who finances it, who governs it, who builds it and how well societies adapt to it."
+      }
+    ],
+    "links": [
+      {
+        "label": "Nvidia turmoil marks the end of easy money for the AI trade",
+        "url": "https://www.investing.com/news/stock-market-news/analysisnvidia-turmoil-marks-the-end-of-easy-money-for-the-ai-trade-5032324"
+      },
+      {
+        "label": "Anthropic announcement of IPO pricing",
+        "url": "https://www.anthropic.com/news/anthropic-prices-initial-public-offering"
+      },
+      {
+        "label": "South Korea's education minister quits over exam cheating chaos",
+        "url": "https://en.yna.co.kr/view/AEN20261122001052315"
+      },
+      {
+        "label": "Foreign AI models can turn India into a digital colony: Sarvam co-founder",
+        "url": "https://www.business-standard.com/technology/artificial-intelligence/foreign-ai-models-can-turn-india-into-a-digital-colony-sarvam-co-founder-126111701153_1.html"
+      }
+    ]
+  },
+  {
     "gmail_id": "1a19ac2affb671b3",
     "slug": "2026-11-ai-comes-of-age",
     "cover_image": "https://drive.google.com/thumbnail?id=1uVRS_R9A74VRDrqTHungr8t1p3eA2NLy&sz=w1600",
